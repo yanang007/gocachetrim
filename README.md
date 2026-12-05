@@ -8,6 +8,14 @@ Many parallel builds, for example from coding agents, can write more than 10GiB 
 `go clean -cache` deletes all entries, including the entries that running builds use.
 This tool keeps the cache near a fixed size, and uses the mtimes of entries to keep the entries that builds used recently.
 
+## About this fork
+
+This repository is a fork of [dotwaffle/gocachetrim](https://github.com/dotwaffle/gocachetrim).
+Upstream selects the oldest eligible entries first when the cache exceeds `-max-size`.
+After removing expired entries, this fork selects the smallest entries at least `-min-age` old, using the configured `-size-metric`.
+For entries of equal size, the least recently used entry goes first.
+The Go module and install path for this fork is `github.com/yanang007/gocachetrim`.
+
 ## Install
 
 gocachetrim requires Go 1.25 or later.
