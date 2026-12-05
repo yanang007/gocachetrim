@@ -2,11 +2,10 @@
 // total size. It runs once, or as a daemon that trims at an interval.
 //
 // The go command marks an entry as used by setting its mtime, at most once
-// per hour. gocachetrim deletes each entry with an mtime before now minus
-// -max-age. Then, if the cache is larger than -max-size, it deletes the
-// oldest entries until the cache is not larger. For -max-size, it does not
-// delete an entry with an mtime after now minus -min-age. The -min-age
-// limit protects the entries of running builds, but it is best effort.
+// per hour. gocachetrim deletes entries that exceed -max-age with an extra
+// hour of allowance for mtime resolution. If the cache still exceeds
+// -max-size, it deletes the smallest entries at least -min-age old until
+// the cache is within the limit or all eligible entries are deleted.
 // The README explains the limits.
 //
 // Run "gocachetrim -h" for the flags.
@@ -29,7 +28,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dotwaffle/gocachetrim/internal/trim"
+	"github.com/yanang007/gocachetrim/internal/trim"
 )
 
 // day is the duration of the "d" suffix in a duration flag.
@@ -77,7 +76,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	}
 	flags.StringVar(&opts.cache, "cache", "", "cache `dir` (default: go env GOCACHE)")
 	flags.Var(&opts.maxAge, "max-age", "delete entries not used for this `duration` (0 disables)")
-	flags.Var(&opts.maxSize, "max-size", "delete the oldest entries until the cache is not larger than this `size` (0 disables)")
+	flags.Var(&opts.maxSize, "max-size", "delete the smallest eligible entries until the cache is not larger than this `size` (0 disables)")
 	flags.Var(&opts.minAge, "min-age", "never delete entries used within this `duration` to meet -max-size")
 	flags.StringVar(&opts.metric, "size-metric", opts.metric, "measure sizes as `allocated` disk space or logical file size")
 	flags.IntVar(&opts.workers, "workers", opts.workers, "number of concurrent scan and delete workers")

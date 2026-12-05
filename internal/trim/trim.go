@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,9 +75,8 @@ type Limits struct {
 	// the mtime, as in the trim of the go command. Zero disables the age
 	// limit.
 	MaxAge time.Duration
-	// MaxSize is the size limit. A trim deletes the oldest entries until
-	// the total size is not more than MaxSize. Zero disables the size
-	// limit.
+	// MaxSize is the size limit. A trim deletes the smallest eligible
+	// entries until the total is at most MaxSize. Zero disables the limit.
 	MaxSize int64
 	// MinAge prevents the size limit from deleting an entry with an mtime
 	// after Now-MinAge. It does not apply to MaxAge.
@@ -148,8 +148,8 @@ func subName(sub uint8) string { return fmt.Sprintf("%02x", sub) }
 // Plan is the result of Select. Entries shares storage with the input of
 // Select. Treat Entries and the slices from Age and Size as read-only.
 type Plan struct {
-	// Entries holds all scanned entries, in compareAge order: oldest
-	// first.
+	// Entries holds all scanned entries, with the Age and Size selections
+	// first, followed by the entries to keep.
 	Entries []Entry
 	// Total is the total size of Entries.
 	Total int64
@@ -162,7 +162,8 @@ type Plan struct {
 // of the result is its length, so an append to it cannot change Size.
 func (p Plan) Age() []Entry { return p.Entries[:p.ageEnd:p.ageEnd] }
 
-// Size returns the entries that MaxSize selects, oldest first.
+// Size returns the entries that MaxSize selects, smallest first. Equal
+// sizes are ordered by compareAge.
 func (p Plan) Size() []Entry { return p.Entries[p.ageEnd:p.sizeEnd:p.sizeEnd] }
 
 // compareAge orders entries by mtime, oldest first. It orders entries with
@@ -172,15 +173,11 @@ func compareAge(a, b Entry) int {
 	return cmp.Or(a.MTime.Compare(b.MTime), cmp.Compare(a.Sub, b.Sub), strings.Compare(a.Name, b.Name))
 }
 
-// Select sorts entries in place, oldest first, and returns the entries to
-// delete. First it selects each entry with an mtime before now-MaxAge-1h.
-// Then, if the other entries are larger than MaxSize, it selects the
-// oldest of them until the total is not more than MaxSize. It does not
-// select an entry with an mtime after now-MinAge for MaxSize. A zero
-// MaxAge or MaxSize disables that step.
-//
-// Because the entries are oldest first, each step selects a range. The
-// age step selects a prefix, and the size step selects the range after it.
+// Select sorts entries in place. First it selects each entry with an mtime
+// before now-MaxAge-1h. If the remaining total exceeds MaxSize, it selects
+// entries at least MinAge old, smallest first, until the total is within
+// the limit or all eligible entries are selected. A zero MaxAge or MaxSize
+// disables that step.
 func Select(entries []Entry, now time.Time, l Limits) Plan {
 	slices.SortFunc(entries, compareAge)
 	p := Plan{Entries: entries, Total: sum(entries)}
@@ -196,11 +193,23 @@ func Select(entries []Entry, now time.Time, l Limits) Plan {
 		return p
 	}
 	remain := p.Total - sum(p.Age())
+	if remain <= l.MaxSize {
+		return p
+	}
 	floor := now.Add(-l.MinAge)
-	// The first entry after the floor ends the loop, because all the
-	// entries after it are also newer than the floor.
-	for _, e := range entries[p.ageEnd:] {
-		if remain <= l.MaxSize || e.MTime.After(floor) {
+	candidates := entries[p.ageEnd:]
+	end := sort.Search(len(candidates), func(i int) bool {
+		return candidates[i].MTime.After(floor)
+	})
+	candidates = candidates[:end]
+	slices.SortFunc(candidates, func(a, b Entry) int {
+		if order := cmp.Compare(a.Size, b.Size); order != 0 {
+			return order
+		}
+		return compareAge(a, b)
+	})
+	for _, e := range candidates {
+		if remain <= l.MaxSize {
 			break
 		}
 		remain -= e.Size

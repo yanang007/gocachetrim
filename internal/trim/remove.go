@@ -13,9 +13,7 @@ import (
 // worker deletes the entries of whole subdirectories, because unlink takes
 // an exclusive lock on the parent directory. It stops when ctx is done.
 func removeAll(ctx context.Context, root *os.Root, plan Plan, workers int, errs *errorLog, res *Result) {
-	// Index the entries to delete by subdirectory. The indices of each
-	// subdirectory are in ascending order, so a worker deletes the oldest
-	// entries of its subdirectory first.
+	// Keep the plan's selection order within each subdirectory.
 	victims := plan.Entries[:plan.sizeEnd]
 	var bySub [256][]int
 	for i, e := range victims {

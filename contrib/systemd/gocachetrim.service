@@ -9,7 +9,7 @@
 
 [Unit]
 Description=Trim the Go build cache by age and size
-Documentation=https://github.com/dotwaffle/gocachetrim
+Documentation=https://github.com/yanang007/gocachetrim
 
 [Service]
 Type=exec

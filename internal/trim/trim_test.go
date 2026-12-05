@@ -137,8 +137,9 @@ func TestSelect(t *testing.T) {
 		// 3h old, is at the cutoff.
 		{name: "age allows for mtime resolution", maxAge: 2 * time.Hour, wantAge: []int{5, 4, 3}},
 		{name: "max age less than min age", maxAge: time.Hour, maxSize: 5, minAge: 4 * time.Hour, wantAge: []int{5, 4, 3, 2}},
-		{name: "size oldest first", maxSize: 25, minAge: time.Hour, wantSize: []int{5, 4, 3}},
-		{name: "size zero-size entries", sizes: []int64{0, 10, 0, 10, 0}, maxSize: 5, minAge: time.Hour, wantSize: []int{5, 4, 3, 2}},
+		{name: "size smallest first", sizes: []int64{1, 4, 2, 8, 16}, maxSize: 25, minAge: time.Hour, wantSize: []int{3, 2}},
+		{name: "equal sizes oldest first", maxSize: 25, minAge: time.Hour, wantSize: []int{5, 4, 3}},
+		{name: "size zero-size entries", sizes: []int64{0, 10, 0, 10, 0}, maxSize: 5, minAge: time.Hour, wantSize: []int{5, 3, 4, 2}},
 		{name: "size under limit", maxSize: 60},
 		{name: "size at limit", maxSize: 50, minAge: time.Hour},
 		{name: "min age stops size", maxSize: 5, minAge: 4 * time.Hour, wantSize: []int{5, 4, 3}},
@@ -168,9 +169,6 @@ func TestSelect(t *testing.T) {
 			}
 			if p.Total != total {
 				t.Errorf("Total = %d, want %d", p.Total, total)
-			}
-			if got := ids(in); !slices.Equal(got, []int{5, 4, 3, 2, 1}) {
-				t.Errorf("input after Select = %v, want sorted oldest first", got)
 			}
 			if &p.Entries[0] != &in[0] || len(p.Entries) != len(in) {
 				t.Error("Entries does not share storage with the input")

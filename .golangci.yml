@@ -129,7 +129,7 @@ linters:
           list-mode: strict
           allow:
             - $gostd
-            - github.com/dotwaffle/gocachetrim
+            - github.com/yanang007/gocachetrim
 
   exclusions:
     rules:

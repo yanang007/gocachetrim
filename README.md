@@ -15,7 +15,7 @@ It runs on Linux, macOS, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and illumos.
 On other systems, such as Windows, it builds but stops with an error, because it uses `flock` and `st_blocks`.
 
 ```sh
-go install github.com/dotwaffle/gocachetrim@latest
+go install github.com/yanang007/gocachetrim@latest
 ```
 
 ## Usage
@@ -50,7 +50,7 @@ gocachetrim -daemon
 | --- | --- | --- |
 | `-cache` | `go env GOCACHE` | The cache directory. |
 | `-max-age` | `5d` | Delete entries not used for this duration. `0` disables the age limit. The default is the limit that the go command uses in its own trim. |
-| `-max-size` | `10G` | Delete the oldest entries until the cache is not larger than this size. `0` disables the size limit. |
+| `-max-size` | `10G` | Delete the smallest eligible entries until the cache is not larger than this size. `0` disables the size limit. |
 | `-min-age` | `2h` | Never delete an entry with an mtime within this duration to meet `-max-size`. |
 | `-size-metric` | `allocated` | Measure sizes as `allocated` disk space or `logical` file size. |
 | `-workers` | `8` | The number of concurrent scan and delete workers. |
@@ -89,9 +89,9 @@ A trim does these steps:
 3. Sort all entries by mtime, oldest first, then by subdirectory and name.
 4. If `-max-age` is more than 0, select each entry with an mtime before the current time minus `-max-age` minus one hour.
    The extra hour allows for the one-hour mtime resolution, as in the trim of the go command.
-5. If `-max-size` is more than 0 and the other entries are larger than `-max-size`, select the oldest of them until the total is not larger than `-max-size`.
-   Do not select an entry with an mtime after the current time minus `-min-age`.
-6. Delete the selected entries, oldest first in each subdirectory.
+5. If the remaining total exceeds a positive `-max-size`, select entries at least `-min-age` old, smallest first by `-size-metric`, until the total is within the limit or all eligible entries are selected.
+   For equal sizes, use the order from step 3.
+6. Delete the selected entries in selection order within each subdirectory.
    Before each delete, read the mtime again.
    If the mtime is newer than in step 2, do not delete the entry.
 7. If the trim is not a dry run and was not stopped, write the current time to `trim.txt`.

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dotwaffle/gocachetrim/internal/trim"
+	"github.com/yanang007/gocachetrim/internal/trim"
 )
 
 func TestParseDuration(t *testing.T) {
